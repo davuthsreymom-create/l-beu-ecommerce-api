@@ -1,51 +1,109 @@
-# L-Beu – E-Commerce REST API
+<a name="top"></a>
+<h1 align="center">L-Beu</h1>
+<p align="center"><strong>E-Commerce REST API</strong><br>
+A catalog of Cambodian beauty products, organized by category and brand.</p>
 
-## 1. Project Overview
+<p align="center">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-306B48?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white">
+  <img alt="Express 5" src="https://img.shields.io/badge/Express-5-34313D?style=flat-square&amp;logo=express&amp;logoColor=white">
+  <img alt="MySQL" src="https://img.shields.io/badge/MySQL-236584?style=flat-square&amp;logo=mysql&amp;logoColor=white">
+  <img alt="Postman" src="https://img.shields.io/badge/Postman-C94922?style=flat-square&amp;logo=postman&amp;logoColor=white">
+</p>
 
-L-Beu is a mini e-commerce management system for Cambodian local beauty products. It provides REST APIs to manage users, product categories, and beauty products.
+<p align="center">
+  <a href="#3-project-architecture">Architecture</a> ·
+  <a href="#4-quick-start">Quick start</a> ·
+  <a href="#6-api-reference">API reference</a> ·
+  <a href="#7-product-example">Product example</a> ·
+  <a href="postman/L-Beu.postman_collection.json">Postman collection</a>
+</p>
 
-## 2. Technologies Used
+---
 
-- Node.js
-- Express.js
-- MySQL
-- MySQL2
-- dotenv
-- Postman
+## 1. Project overview
 
-## 3. Main Features
+L-Beu lets you manage users, categories and products through a JSON API. You can update prices and stock, assign products to categories and mark items as trending.
 
-- User Management (CRUD)
-- Category Management (CRUD)
-- Product Management (CRUD)
-- Product Search
-- Filter products by category and brand
-- View trending products
-- Input validation and error handling
-- MySQL database connection using connection pooling
+The sample catalog includes facial care, serums, sun protection, body care and natural products. Once the server is running, open [trending products](http://localhost:3000/api/products/trending) to see which items are featured.
 
-## 4. Database
+## 2. Technology
 
-Database name: `mini_ecommerce`
+| Component | Role |
+| --- | --- |
+| Node.js and Express 5 | Handle HTTP requests and return JSON |
+| MySQL and mysql2 | Store catalog data and reuse database connections |
+| dotenv | Load local settings from `.env` |
+| Nodemon | Restart the development server when files change |
+| Postman | Send requests and check responses |
 
-Tables:
-- users
-- categories
-- products
+## 3. Project architecture
 
-The products table includes additional fields for brand name and trending status.
+L-Beu runs as one Express application. Each resource has its own router that validates input, runs SQL through a shared MySQL connection pool and sends JSON back to the client.
 
-## 5. Installation
+### How a request moves through the API
 
-Install project dependencies:
-
-```bash
-npm install
+```text
+Postman or web client
+        │  POST /api/products
+        ▼
+Express (server.js)
+        │  Parse JSON and log the request
+        ▼
+Product router ─── invalid input ──▶ 400 Bad Request
+        │
+        ▼
+mysql2 connection pool  ◀──▶  MySQL (mini_ecommerce)
+        │
+        ├── Insert succeeds ──▶ 201 Created with data.id
+        └── SQL error ────────▶ next(err) ──▶ JSON error response
 ```
 
-Create a `.env` file in the project root and configure your own database credentials:
+For example, when you add a serum, the product router checks the price, stock and category ID. It then looks up the category before inserting the product. The shared error handler formats database errors passed to `next(err)`.
 
-```env
+### Project structure
+
+```text
+l-beu-ecommerce-api/
+├── server.js                 Express setup, routes and diagnostics
+├── config/
+│   └── database.js           Shared MySQL connection pool
+├── middleware/
+│   ├── logger.middleware.js  Logs the HTTP method, URL and time
+│   └── error.middleware.js   Converts errors to JSON responses
+├── routes/
+│   ├── user.routes.js        /api/users
+│   ├── category.routes.js    /api/categories
+│   └── product.routes.js     /api/products and trending products
+├── postman/
+│   └── L-Beu.postman_collection.json
+├── database.sql              Schema and sample data
+├── package.json              Dependencies and npm scripts
+└── .env                      Local settings, excluded from Git
+```
+
+## 4. Quick start
+
+Install a current Node.js LTS release, Git and MySQL. Start MySQL before launching the API.
+
+### Get the project
+
+```bash
+git clone https://github.com/davuthsreymom-create/l-beu-ecommerce-api.git
+cd l-beu-ecommerce-api
+npm ci
+```
+
+If you already have the project open in WebStorm, run just `npm ci` in the built-in terminal.
+
+### Set up MySQL
+
+Open [database.sql](database.sql) in MySQL Workbench and execute the script once on a fresh local database server. It creates `mini_ecommerce`, its tables and sample records. Running the script again can duplicate sample data.
+
+### Configure the connection
+
+Create `.env` next to [server.js](server.js). Replace the example credentials with your local MySQL credentials and keep the file out of Git.
+
+```dotenv
 DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=your_mysql_password
@@ -54,47 +112,75 @@ DB_PORT=3306
 PORT=3000
 ```
 
-Import `database.sql` into MySQL Workbench when setting up a fresh database.
-
-## 6. Run the Project
-
-Start the development server:
+## 5. Run the API
 
 ```bash
 npm run dev
 ```
 
-The API runs at:
+Use `npm start` to run without automatic restarts. Open [the database check](http://localhost:3000/api/db-test) and look for `"success": true`.
 
-`http://localhost:3000`
+> **Local development only**<br>
+> The routes accept writes and deletes without authentication. Use a test database and keep the server private.
 
-## 7. API Endpoints
+## 6. API reference
 
-### Users
-- GET `/api/users`
-- GET `/api/users/:id`
-- POST `/api/users`
-- PUT `/api/users/:id`
-- DELETE `/api/users/:id`
+The default base URL is `http://localhost:3000`. Replace `:id` with a positive integer. Send JSON with `Content-Type: application/json` for POST and PUT.
 
-### Categories
-- GET `/api/categories`
-- GET `/api/categories/:id`
-- POST `/api/categories`
-- PUT `/api/categories/:id`
-- DELETE `/api/categories/:id`
+| Action | Method | Users | Categories | Products |
+| --- | --- | --- | --- | --- |
+| List | GET | `/api/users` | `/api/categories` | `/api/products` |
+| Get one | GET | `/api/users/:id` | `/api/categories/:id` | `/api/products/:id` |
+| Create | POST | `/api/users` | `/api/categories` | `/api/products` |
+| Update | PUT | `/api/users/:id` | `/api/categories/:id` | `/api/products/:id` |
+| Delete | DELETE | `/api/users/:id` | `/api/categories/:id` | `/api/products/:id` |
 
-### Products
-- GET `/api/products`
-- GET `/api/products/:id`
-- POST `/api/products`
-- PUT `/api/products/:id`
-- DELETE `/api/products/:id`
-- GET `/api/products/trending`
-- GET `/api/products?search=serum`
-- GET `/api/products?category_id=2`
-- GET `/api/products?brand=WeYoung`
+| Method | Path | Expected result |
+| --- | --- | --- |
+| GET | `/api/products/trending` | Products marked as trending |
+| GET | `/` | Welcome message |
+| GET | `/api/db-test` | Database connection result |
+| GET | `/api/error-test` | Intentional HTTP 400 to test error handling |
 
-## 8. Testing
+> **Product filters**<br>
+> [The product router](routes/product.routes.js) registers two handlers for the list route. The first returns all products, so `search`, `category_id` and `brand` currently have no effect.
 
-All API endpoints are tested using Postman.
+## 7. Product example
+
+Find a category with [GET /api/categories](http://localhost:3000/api/categories). On a fresh import, the Serums category has ID `2`. Use the ID from your own database if it differs.
+
+Send **POST** `/api/products` with this JSON body in Postman.
+
+```json
+{
+  "name": "Daily Hydrating Serum",
+  "description": "Lightweight facial serum, 30 ml",
+  "price": 12.50,
+  "stock": 24,
+  "category_id": 2,
+  "brand_name": "L-Beu",
+  "is_trending": true
+}
+```
+
+A successful request returns **201 Created**. Use the returned `data.id` in `GET /api/products/:id`, or open the trending list to find the new serum.
+
+## 8. Database
+
+| Table | Data and constraints |
+| --- | --- |
+| `users` | Each user has a name and a unique email address. |
+| `categories` | Each category has a name and an optional description. |
+| `products` | Each product belongs to one category and stores its price, stock, brand, image and trending status. |
+
+One category can contain many products. MySQL prevents deleting a category while products still reference it. Move or delete those products first.
+
+## 9. Testing with Postman
+
+1. Start the API and choose **Import** in Postman.
+2. Select [L-Beu.postman_collection.json](postman/L-Beu.postman_collection.json) from the project's `postman` folder.
+3. Check the collection's `baseUrl` variable. It defaults to `http://localhost:3000`.
+4. Run **Diagnostics**, **Users**, **Categories** and **Products** in order. The create requests save IDs automatically for later requests.
+5. Run **Cleanup** only if you want to delete the records identified by the saved IDs. Skip it to keep your test data.
+
+[Back to top](#top)
