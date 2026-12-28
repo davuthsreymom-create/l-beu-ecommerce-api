@@ -15,6 +15,7 @@ A catalog of Cambodian beauty products, organized by category and brand.</p>
   <a href="#4-quick-start">Quick start</a> ·
   <a href="#6-api-reference">API reference</a> ·
   <a href="#7-product-example">Product example</a> ·
+  <a href="#8-database-design">Database design</a> ·
   <a href="postman/L-Beu.postman_collection.json">Postman collection</a>
 </p>
 
@@ -165,15 +166,42 @@ Send **POST** `/api/products` with this JSON body in Postman.
 
 A successful request returns **201 Created**. Use the returned `data.id` in `GET /api/products/:id`, or open the trending list to find the new serum.
 
-## 8. Database
+## 8. Database design
 
-| Table | Data and constraints |
-| --- | --- |
-| `users` | Each user has a name and a unique email address. |
-| `categories` | Each category has a name and an optional description. |
-| `products` | Each product belongs to one category and stores its price, stock, brand, image and trending status. |
+The [MySQL schema](database.sql) defines three tables in `mini_ecommerce`. Each product belongs to exactly one category. A category can have zero or more products. The `users` table is independent.
 
-One category can contain many products. MySQL prevents deleting a category while products still reference it. Move or delete those products first.
+```mermaid
+erDiagram
+    categories ||..o{ products : contains
+    users {
+        INT id PK
+        VARCHAR(100) name
+        VARCHAR(150) email UK
+        TIMESTAMP created_at
+    }
+    categories {
+        INT id PK
+        VARCHAR(100) name
+        TEXT description
+        TIMESTAMP created_at
+    }
+    products {
+        INT id PK
+        VARCHAR(150) name
+        TEXT description
+        DECIMAL price "precision 10, scale 2"
+        INT stock
+        VARCHAR(255) image
+        INT category_id FK
+        VARCHAR(100) brand_name
+        BOOLEAN is_trending
+        TIMESTAMP created_at
+    }
+```
+
+**PK** = primary key · **FK** = foreign key · **UK** = unique key
+
+The foreign key `products.category_id` references `categories.id`. If a category ID changes, MySQL updates the matching products automatically (`ON UPDATE CASCADE`). To delete a category, first move or delete its products (`ON DELETE RESTRICT`).
 
 ## 9. Testing with Postman
 
